@@ -53,6 +53,159 @@ jobs:
           mkdir -p assets
           python3 -c 'import struct,math,wave;sr=22050;dur=0.55;w=wave.open("assets/chime.wav","w");w.setnchannels(1);w.setsampwidth(2);w.setframerate(sr);fr=[struct.pack("<h",int(max(-1,min(1,0.5*(math.sin(2*math.pi*880*(i/sr))+0.5*math.sin(2*math.pi*1320*(i/sr)))*min(1,(i/sr)/0.02)*math.exp(-3.2*(i/sr))))*22000)) for i in range(int(sr*dur))];w.writeframes(b"".join(fr));w.close()'
 
+      - name: Generate tomato icon and display name
+        run: |
+          mkdir -p assets
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """Generate a 1024x1024 tomato app icon (RGB PNG, no alpha) with stdlib only."""
+          import math, struct, sys, zlib
+          
+          S = 1024
+          SS = 2  # supersample factor
+          
+          def clamp01(v):
+              return 0.0 if v < 0 else (1.0 if v > 1 else v)
+          
+          def lerp(a, b, t):
+              return a + (b - a) * t
+          
+          def mix(c1, c2, t):
+              t = clamp01(t)
+              return (lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t))
+          
+          # palette
+          BG_TOP = (255, 236, 214)
+          BG_BOT = (255, 214, 184)
+          body_hi = (255, 122, 92)
+          body_mid = (232, 48, 40)
+          body_lo = (176, 26, 28)
+          leaf_hi = (112, 194, 84)
+          leaf_lo = (46, 122, 52)
+          stem = (60, 110, 46)
+          stem_hi = (104, 152, 70)
+          
+          # calyx leaves: (angle deg, offset from calyx center, length, width)
+          leaves = []
+          for k in range(5):
+              ang = math.radians(90 + k * 72)  # 5 leaves around
+              leaves.append((ang, 0.30, 0.135))
+          
+          def sample(px, py):
+              # px, py in [-1, 1], y down
+              # background gradient
+              bg = mix(BG_TOP, BG_BOT, (py + 1) * 0.5)
+          
+              # tomato body ellipse
+              bx, by, brx, bry = 0.0, 0.14, 0.80, 0.72
+              ex = (px - bx) / brx
+              ey = (py - by) / bry
+              in_body = ex * ex + ey * ey <= 1.0
+          
+              col = bg
+              if in_body:
+                  # radial shading from highlight point
+                  hx, hy = -0.26, -0.10
+                  d = math.sqrt(((px - hx) / 1.55) ** 2 + ((py - hy) / 1.55) ** 2)
+                  if d < 0.45:
+                      c = mix(body_hi, body_mid, d / 0.45)
+                  else:
+                      c = mix(body_mid, body_lo, (d - 0.45) / 0.65)
+                  # rim darkening
+                  rim = 1.0 - (ex * ex + ey * ey)
+                  if rim < 0.10:
+                      c = mix(c, body_lo, (0.10 - rim) / 0.10 * 0.55)
+                  col = c
+                  # soft specular highlight
+                  sx, sy = -0.34, -0.24
+                  sd = math.sqrt(((px - sx) / 0.26) ** 2 + ((py - sy) / 0.16) ** 2)
+                  if sd < 1.0:
+                      a = (1.0 - sd) ** 2 * 0.55
+                      col = mix(col, (255, 235, 225), a)
+          
+              # stem (rounded line from calyx up-right)
+              sx0, sy0, sx1, sy1 = 0.0, -0.56, 0.10, -0.93
+              dx, dy = sx1 - sx0, sy1 - sy0
+              L2 = dx * dx + dy * dy
+              t = clamp01(((px - sx0) * dx + (py - sy0) * dy) / L2)
+              qx, qy = sx0 + dx * t, sy0 + dy * t
+              dd = math.sqrt((px - qx) ** 2 + (py - qy) ** 2)
+              if dd < 0.075:
+                  edge = (0.075 - dd) / 0.03
+                  sc = mix(stem, stem_hi, t)
+                  col = mix(col, sc, clamp01(edge))
+          
+              # calyx leaves (drawn on top)
+              cx, cy = 0.0, -0.56
+              if abs(px - cx) < 0.75 and abs(py - cy) < 0.75:
+                  for ang, ln, wd in leaves:
+                      ca, sa = math.cos(ang), math.sin(ang)
+                      # local coords: u along leaf direction, v across
+                      rx, ry = px - cx, py - cy
+                      u = rx * ca + ry * sa
+                      v = -rx * sa + ry * ca
+                      # leaf shape: ellipse center along u at ln*0.55
+                      uu = (u - ln * 0.62) / (ln * 0.62)
+                      vv = v / wd
+                      if uu * uu + vv * vv <= 1.0:
+                          tcol = clamp01(0.5 + uu * 0.5)
+                          lc = mix(leaf_lo, leaf_hi, tcol * 0.7 + 0.15)
+                          col = lc
+                  # calyx center knob
+                  dc = math.sqrt((px - cx) ** 2 + (py - cy) ** 2)
+                  if dc < 0.12:
+                      kc = mix(leaf_lo, leaf_hi, 0.55)
+                      if dc > 0.095:
+                          kc = mix(kc, bg, (dc - 0.095) / 0.025)
+                      col = kc
+          
+              return col
+          
+          def render():
+              rows = []
+              inv = 1.0 / (S * SS)
+              for y in range(S):
+                  row = bytearray([0])
+                  for x in range(S):
+                      r = g = b = 0.0
+                      for sy in range(SS):
+                          py = ((y * SS + sy + 0.5) * inv) * 2.0 - 1.0
+                          for sx in range(SS):
+                              px = ((x * SS + sx + 0.5) * inv) * 2.0 - 1.0
+                              cr, cg, cb = sample(px, py)
+                              r += cr; g += cg; b += cb
+                      n = SS * SS
+                      row.append(int(round(r / n)))
+                      row.append(int(round(g / n)))
+                      row.append(int(round(b / n)))
+                  rows.append(bytes(row))
+              return b''.join(rows)
+          
+          def png_bytes(raw):
+              def chunk(tag, data):
+                  c = struct.pack('>I', len(data)) + tag + data
+                  return c + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+              ihdr = struct.pack('>IIBBBBB', S, S, 8, 2, 0, 0, 0)
+              return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) +
+                      chunk(b'IDAT', zlib.compress(raw, 9)) + chunk(b'IEND', b''))
+          
+          with open('assets/icon.png', 'wb') as f:
+              f.write(png_bytes(render()))
+          print('wrote assets/icon.png')
+          PY
+          python3 - <<'PY'
+          import json
+          p = 'app.json'
+          d = json.load(open(p, encoding='utf-8'))
+          e = d['expo']
+          e['icon'] = './assets/icon.png'
+          pl = e['ios'].setdefault('infoPlist', {})
+          pl['CFBundleDisplayName'] = '番茄钟'
+          pl['CFBundleName'] = '番茄钟'
+          json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          print('app.json patched:', e['icon'], pl.get('CFBundleDisplayName'))
+          PY
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -161,14 +314,11 @@ jobs:
             exit "$RC"
           fi
 
-      - name: Package IPA
+      - name: Package IPA (ad-hoc signed)
         run: |
           echo "=== ios/build ==="
           ls -la ios/build || true
-          APP=""
-          if [ -d ios/build ]; then
-            APP=$(find ios/build -maxdepth 6 -name "*.app" -type d | head -1)
-          fi
+          APP=$(find ios/build -maxdepth 6 -name "*.app" -type d 2>/dev/null | head -1)
           if [ -z "$APP" ]; then
             APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 7 -name "*.app" -type d 2>/dev/null | head -1)
           fi
@@ -181,11 +331,101 @@ jobs:
           rm -rf Payload
           mkdir -p Payload
           cp -R "$APP" Payload/
+          BAPP="Payload/$(basename "$APP")"
+          echo "=== ad-hoc signing (inside out) ==="
+          find "$BAPP/Frameworks" -maxdepth 2 -name "*.dylib" -type f 2>/dev/null | while read -r f; do
+            echo "sign dylib $f"; codesign --force --sign - --timestamp=none "$f"
+          done
+          find "$BAPP/Frameworks" -maxdepth 1 -name "*.framework" -type d 2>/dev/null | while read -r fw; do
+            echo "sign framework $fw"; codesign --force --sign - --timestamp=none "$fw"
+          done
+          codesign --force --sign - --timestamp=none "$BAPP"
+          echo "=== codesign verify ==="
+          codesign --verify --deep --strict --verbose=2 "$BAPP"
+          codesign -dv --verbose=4 "$BAPP" 2>&1 | head -20
+          echo "=== framework signatures ==="
+          for fw in "$BAPP"/Frameworks/*.framework; do
+            echo "$(basename "$fw"): $(codesign -dv "$fw" 2>&1 | grep -E 'Signature|Identifier' | tr '\n' ' ')"
+          done
+          rm -f KronoFocus.ipa
           zip -qr KronoFocus.ipa Payload
           ls -lh KronoFocus.ipa
+          echo "=== zip signature entries ==="
+          unzip -l KronoFocus.ipa | grep -i -E "_CodeSignature|Info.plist" | head -12
+
+      - name: Smoke test on iOS Simulator
+        timeout-minutes: 35
+        run: |
+          WS=$(find ios -maxdepth 1 -name "*.xcworkspace" -type d | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "SIM BUILD ws=$WS scheme=$SCHEME"
+          set +e
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$PWD/build-sim" CODE_SIGNING_ALLOWED=NO build > sim_build.log 2>&1
+          RC=$?
+          set -e
+          if [ $RC -ne 0 ]; then
+            tail -30 sim_build.log
+            python3 - <<'PY'
+          import urllib.parse
+          lines = open('sim_build.log', encoding='utf-8', errors='ignore').read().splitlines()
+          out = [l for l in lines if 'error:' in l.lower()][:15] or lines[-15:]
+          print('::error::' + urllib.parse.quote('\n'.join(out)[:6000], safe=" /:.,;()[]{}+-_'\"=#@"))
+          PY
+            exit $RC
+          fi
+          SIMAPP=$(find build-sim/Build/Products -maxdepth 2 -name "*.app" -type d | head -1)
+          echo "SIMAPP=$SIMAPP"
+          ls -la "$SIMAPP" | head -20
+          xcrun simctl list runtimes
+          python3 - > sim_target.txt <<'PY'
+          import json, subprocess
+          d = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devices', 'available', '-j']))
+          pick = None
+          for rt, devs in d.get('devices', {}).items():
+              if '.iOS-' not in rt:
+                  continue
+              for dv in devs:
+                  if dv.get('isAvailable') and 'iPhone' in dv.get('name', ''):
+                      pick = (dv['udid'], dv['name'], rt)
+                      break
+              if pick:
+                  break
+          print('|'.join(pick) if pick else '')
+          PY
+          cat sim_target.txt
+          IFS='|' read -r UDID NAME RT < sim_target.txt
+          if [ -z "$UDID" ]; then
+            echo "::error::no available iPhone simulator found"
+            exit 1
+          fi
+          echo "SIM=$NAME $RT $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b || true
+          xcrun simctl install "$UDID" "$SIMAPP"
+          BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$SIMAPP/Info.plist")
+          echo "BID=$BID"
+          xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+          OUT=$(xcrun simctl launch "$UDID" "$BID" 2>&1); echo "launch: $OUT"
+          PID=$(echo "$OUT" | sed -n 's/.*: *\([0-9][0-9]*\)$/\1/p')
+          sleep 15
+          ALIVE=no
+          if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then ALIVE=yes; fi
+          echo "ALIVE=$ALIVE PID=$PID"
+          xcrun simctl io "$UDID" screenshot "$PWD/sim-smoke.png" || true
+          ls -l sim-smoke.png || true
+          if [ "$ALIVE" != "yes" ]; then
+            echo "::error::app exited right after launch (pid=$PID)"
+            ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -8 || true
+            LOG=$(ls -t "$HOME/Library/Logs/DiagnosticReports"/*Krono* 2>/dev/null | head -1)
+            if [ -n "$LOG" ]; then head -60 "$LOG"; fi
+            xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "KronoFocus"' 2>/dev/null | tail -40 || true
+            exit 1
+          fi
+          echo "SMOKE OK: app alive 15s after launch"
+          xcrun simctl io "$UDID" screenshot "$PWD/sim-smoke2.png" || true
 
       - name: Publish to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.0.0 KronoFocus.ipa --title "Krono Focus TrollStore IPA" --notes "Unsigned IPA. Swipe layout + daily bar chart." || gh release upload v1.0.0 KronoFocus.ipa --clobber
+          gh release create v1.0.0 KronoFocus.ipa sim-smoke.png --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshot attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png --clobber
