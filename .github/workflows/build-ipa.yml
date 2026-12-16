@@ -163,8 +163,24 @@ jobs:
 
       - name: Package IPA
         run: |
+          echo "=== ios/build ==="
+          ls -la ios/build || true
+          APP=""
+          if [ -d ios/build ]; then
+            APP=$(find ios/build -maxdepth 6 -name "*.app" -type d | head -1)
+          fi
+          if [ -z "$APP" ]; then
+            APP=$(find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 7 -name "*.app" -type d 2>/dev/null | head -1)
+          fi
+          echo "APP=$APP"
+          if [ -z "$APP" ]; then
+            echo "app bundle not found"
+            find "$HOME/Library/Developer/Xcode/DerivedData" -maxdepth 5 -type d 2>/dev/null | head -30 || true
+            exit 1
+          fi
+          rm -rf Payload
           mkdir -p Payload
-          cp -R ios/build/KronoFocus.xcarchive/Products/Applications/*.app Payload/
+          cp -R "$APP" Payload/
           zip -qr KronoFocus.ipa Payload
           ls -lh KronoFocus.ipa
 
