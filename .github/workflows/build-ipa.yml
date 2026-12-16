@@ -63,6 +63,19 @@ jobs:
         working-directory: ios
         run: pod install --repo-update
 
+      - name: Inspect project
+        working-directory: ios
+        run: |
+          xcodebuild -version
+          ls /Applications | grep -i xcode || true
+          ls -la
+          echo "=== SPM refs in app project ==="
+          grep -n "SwiftPackage\|packageReferences" *.xcodeproj/project.pbxproj 2>/dev/null | head -30 || true
+          echo "=== SPM refs in Pods project ==="
+          grep -n "SwiftPackage\|packageReferences" Pods/Pods.xcodeproj/project.pbxproj 2>/dev/null | head -30 || true
+          echo "=== Package.resolved files ==="
+          find . -maxdepth 4 -name "Package.resolved" 2>/dev/null | head
+
       - name: Build unsigned archive
         working-directory: ios
         run: |
@@ -77,7 +90,19 @@ jobs:
           set -e
           if [ "$RC" -ne 0 ]; then
             echo "xcodebuild failed rc=$RC"
-            grep -iE "error:|fatal error|xcodebuild: error" xcb.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+            python3 - <<'PY'
+          import urllib.parse
+          lines = open('xcb.log', encoding='utf-8', errors='ignore').read().splitlines()
+          out = []
+          for i, l in enumerate(lines):
+              if 'Could not resolve package dependencies' in l:
+                  out = lines[i:i+25]
+                  break
+          if not out:
+              out = [l for l in lines if 'error:' in l.lower()][:25]
+          txt = urllib.parse.quote('\n'.join(out)[:6000], safe=" /:.,;()[]{}+-_'\"=#@")
+          print('::error::' + txt)
+          PY
             exit "$RC"
           fi
 
