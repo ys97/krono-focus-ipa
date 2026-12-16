@@ -67,8 +67,19 @@ jobs:
         working-directory: ios
         run: |
           WS=$(find . -maxdepth 1 -name "*.xcworkspace" -type d | head -1)
+          echo "WORKSPACE=$WS"
+          xcodebuild -list -workspace "$WS" || true
           SCHEME=$(basename "$WS" .xcworkspace)
-          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" -archivePath "$PWD/build/KronoFocus.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          echo "SCHEME=$SCHEME"
+          set +e
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -destination "generic/platform=iOS" -archivePath "$PWD/build/KronoFocus.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee xcb.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$RC" -ne 0 ]; then
+            echo "xcodebuild failed rc=$RC"
+            grep -iE "error:|fatal error|xcodebuild: error" xcb.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$RC"
+          fi
 
       - name: Package IPA
         run: |
