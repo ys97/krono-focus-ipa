@@ -63,10 +63,24 @@ jobs:
         working-directory: ios
         run: pod install --repo-update
 
+      - name: Patch expo-modules-jsi to Swift 5 mode
+        run: |
+          python3 - <<'PY'
+          p = 'node_modules/expo-modules-jsi/apple/Package.swift'
+          s = open(p, encoding='utf-8').read()
+          n = s.replace('swiftLanguageModes: [.v6]', 'swiftLanguageModes: [.v5]')
+          open(p, 'w', encoding='utf-8').write(n)
+          print('patched:', 'swiftLanguageModes: [.v5]' in n)
+          PY
+
       - name: Select newest Xcode 26
         run: |
           ls -d /Applications/Xcode_*.app | sort -V || true
-          LATEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          LATEST=""
+          for v in 26.0.1 26.1.1; do
+            if [ -d "/Applications/Xcode_$v.app" ]; then LATEST="/Applications/Xcode_$v.app"; break; fi
+          done
+          if [ -z "$LATEST" ]; then LATEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1); fi
           if [ -z "$LATEST" ]; then LATEST=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); fi
           echo "Using Xcode at $LATEST"
           sudo xcode-select -s "$LATEST/Contents/Developer"
