@@ -63,6 +63,47 @@ jobs:
         working-directory: ios
         run: pod install --repo-update
 
+      - name: Patch expo-modules-jsi Swift 6.2 capture
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('node_modules/expo-modules-jsi/apple/Sources/ExpoModulesJSI/Runtime/Values/JavaScriptObject.swift')
+          s = p.read_text(encoding='utf-8')
+          old = """    nonisolated(unsafe) let slot = buffer.baseAddress!
+              expo.emplaceUndefined(slot)
+              defer {
+                expo.destroyValues(slot, 1)
+              }
+              // The runtime can't be deallocated during a call on its JavaScript thread, so it's borrowed without
+              // a retain.
+              try runtime._withUnsafeGuaranteedRef { runtime in
+                try JavaScriptActor.assumeIsolated {
+                  try encode(JavaScriptValue.Slot(slot), runtime)
+                }
+              }
+              body(slot.pointee)"""
+          new = """    let slot = UncheckedSendable(buffer.baseAddress!)
+              expo.emplaceUndefined(slot.value)
+              defer {
+                expo.destroyValues(slot.value, 1)
+              }
+              // The runtime can't be deallocated during a call on its JavaScript thread, so it's borrowed without
+              // a retain.
+              try runtime._withUnsafeGuaranteedRef { runtime in
+                try JavaScriptActor.assumeIsolated {
+                  try encode(JavaScriptValue.Slot(slot.value), runtime)
+                }
+              }
+              body(slot.value.pointee)"""
+          if old in s:
+              p.write_text(s.replace(old, new), encoding='utf-8')
+              print('patched JavaScriptObject.swift withEncodedValue')
+          elif new in s:
+              print('already patched')
+          else:
+              raise SystemExit('patch target not found in JavaScriptObject.swift')
+          PY
+
       - name: Select newest Xcode 26
         run: |
           ls -d /Applications/Xcode_*.app | sort -V || true
