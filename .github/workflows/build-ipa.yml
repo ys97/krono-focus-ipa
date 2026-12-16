@@ -63,6 +63,16 @@ jobs:
         working-directory: ios
         run: pod install --repo-update
 
+      - name: Select newest Xcode 26
+        run: |
+          ls -d /Applications/Xcode_*.app | sort -V || true
+          LATEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$LATEST" ]; then LATEST=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1); fi
+          echo "Using Xcode at $LATEST"
+          sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
+          swift --version || true
+
       - name: Inspect project
         working-directory: ios
         run: |
