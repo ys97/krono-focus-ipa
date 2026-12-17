@@ -602,3 +602,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshots + app log attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
+
+# smoke retry marker: run 24
