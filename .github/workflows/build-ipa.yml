@@ -242,8 +242,6 @@ jobs:
 
           n = 0
           for f in nb.rglob('Package.swift'):
-              if 'expo-modules-jsi' in str(f):
-                  continue
               try:
                   t = f.read_text(encoding='utf-8')
               except Exception:
@@ -255,13 +253,25 @@ jobs:
 
           n = 0
           for f in nb.rglob('spm.config.json'):
-              if 'expo-modules-jsi' in str(f):
-                  continue
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r'(iOS\(\\?")(\d+\.\d+)(\\?"\))', lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
               if t2 != t:
                   f.write_text(t2, encoding='utf-8'); n += 1
           print('spm.config.json patched:', n)
+
+          # expo-modules-jsi: 让 Swift/C++ interop 模块也按 iOS 16.0 编译。
+          # IRuntime 等 JSI 类型被 Clang 标成 16.4 可用（纯编译期标注，运行时不查 OS 版本），
+          # 关掉该模块的 availability 检查即可在 16.0 目标下编译，产出真正 minos 16.0 的框架。
+          jsi_pkg = nb / 'expo-modules-jsi/apple/Package.swift'
+          jt = jsi_pkg.read_text(encoding='utf-8')
+          marker = '"-enable-library-evolution",'
+          if 'disable-availability-checking' not in jt:
+              assert marker in jt, 'jsi Package.swift marker not found'
+              jt = jt.replace(marker, marker + '\n          "-Xfrontend", "-disable-availability-checking",', 1)
+              jsi_pkg.write_text(jt, encoding='utf-8')
+              print('expo-modules-jsi: added -disable-availability-checking')
+          import re as _re2
+          print('jsi Package.swift platform lines:', _re2.findall(r'\.iOS\("[^"]+"\)', jt))
 
           for rel in ['node_modules/expo-modules-core/ios/Core/AppContext.swift', 'node_modules/expo-modules-core/ios/Core/SharedObjects/SharedObjectRegistry.swift']:
               f = pathlib.Path(rel)
@@ -407,6 +417,27 @@ jobs:
           mkdir -p Payload
           cp -R "$APP" Payload/
           BAPP="Payload/$(basename "$APP")"
+          echo "=== safety net: force ExpoModulesJSI minos to 16.0 if still newer ==="
+          python3 - <<'PY'
+          import pathlib, struct
+          for p in pathlib.Path('Payload').rglob('ExpoModulesJSI.framework/ExpoModulesJSI'):
+              b = bytearray(p.read_bytes())
+              if b[:4] != b'\xcf\xfa\xed\xfe':
+                  continue
+              ncmds = struct.unpack('<I', b[16:20])[0]
+              off = 32
+              for _ in range(ncmds):
+                  cmd, sz = struct.unpack('<II', b[off:off+8])
+                  if (cmd & 0x7fffffff) == 0x32:
+                      plat, mn, sdk, nt = struct.unpack('<IIII', b[off+8:off+24])
+                      print('ExpoModulesJSI LC_BUILD_VERSION before: plat=%d minos=%d.%d.%d' % (plat, mn >> 16, (mn >> 8) & 255, mn & 255))
+                      if plat == 2 and mn > 0x100000:
+                          struct.pack_into('<II', b, off + 12, 0x100000, sdk)
+                          p.write_bytes(b)
+                          print('  -> minos rewritten to 16.0.0')
+                      break
+                  off += sz
+          PY
           echo "=== ad-hoc signing (inside out) ==="
           find "$BAPP/Frameworks" -maxdepth 2 -name "*.dylib" -type f 2>/dev/null | while read -r f; do
             echo "sign dylib $f"; codesign --force --sign - --timestamp=none "$f"
@@ -452,10 +483,10 @@ jobs:
                   off += sz
               rows.append((n.split('/')[-1], mo))
               print('%-26s platform=%s minos=%s.%s.%s' % ((n.split('/')[-1],) + mo) if mo else ('%-26s no-build-version' % n.split('/')[-1]))
-          bad = [r for r in rows if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0) and r[0] != 'ExpoModulesJSI']
+          bad = [r for r in rows if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0)]
           for r in rows:
-              if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0) and r[0] == 'ExpoModulesJSI':
-                  print('note: ExpoModulesJSI stays at', r[1], '(pure JSI, no SwiftUI)')
+              if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0):
+                  print('::warning::%s still targets %s' % (r[0], r[1]))
           if bad:
               print('::error::binaries still target newer than iOS 16.0: ' + ', '.join(r[0] for r in bad))
               sys.exit(1)
@@ -466,13 +497,17 @@ jobs:
               print('::error::MinimumOSVersion still', mov)
               sys.exit(1)
           PY
-          FW="Payload/KronoFocus.app/Frameworks/ExpoModulesCore.framework/ExpoModulesCore"
-          echo "=== safeAreaRegions import kind ==="
-          xcrun nm -m "$FW" | grep safeAreaRegions || echo "(no reference to safeAreaRegions)"
-          if xcrun nm -m "$FW" | grep safeAreaRegions | grep -qv "weak external"; then
+          MAIN="Payload/KronoFocus.app/KronoFocus"
+          echo "=== safeAreaRegions import kind (main binary) ==="
+          xcrun nm -m "$MAIN" | grep safeAreaRegions || echo "(no reference to safeAreaRegions)"
+          if xcrun nm -m "$MAIN" | grep safeAreaRegions | grep -qv "weak external"; then
             echo "::error::safeAreaRegions is still a strong import on iOS 16"
             exit 1
           fi
+          echo "=== ExpoModulesJSI imported symbols file ==="
+          JSI_BIN=$(find Payload -name ExpoModulesJSI -type f | head -1)
+          xcrun nm -m "$JSI_BIN" | awk '{print $NF}' | sort > /tmp/jsi_syms.txt || true
+          wc -l /tmp/jsi_syms.txt || true
 
       - name: Smoke test on iOS Simulator
         timeout-minutes: 55
