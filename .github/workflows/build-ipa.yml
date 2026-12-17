@@ -20,6 +20,22 @@ jobs:
       - name: Bootstrap project (source + assets)
         run: |
           set -e
+          # 首选仓库根目录自带的新版源码包（HD 壁纸 + 单播放器计时页）
+          if [ -f krono_app_hd.zip ] && unzip -tq krono_app_hd.zip >/dev/null 2>&1; then
+            SIZE=$(wc -c < krono_app_hd.zip | tr -d ' ')
+            echo "bootstrap from repo-bundled krono_app_hd.zip ($SIZE bytes)"
+            test "$SIZE" -gt 10000000
+            rm -rf src assets modules
+            unzip -qo krono_app_hd.zip -d .
+            rm -f assets/icon.png
+            test -f App.js
+            test -f package-lock.json
+            test -f modules/krono-cloud/ios/KronoCloudModule.swift
+            test -f assets/backgrounds/vid-l-train-girl.mp4
+            test -f assets/backgrounds/bg-p-park.webp
+            echo "project files: $(find src modules -type f | wc -l), assets: $(find assets -type f | wc -l)"
+            exit 0
+          fi
           if [ -f App.js ] && [ -d src ] && [ -f assets/backgrounds/bg-p-stars.webp ] && [ -f assets/backgrounds/vid-l-train-girl.mp4 ] && [ -d modules/krono-cloud ]; then
             echo "project already in repo"; find assets -type f | wc -l; exit 0
           fi
@@ -648,7 +664,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "Krono 1.0.6 翻版：53 款皮肤（6 款动态视频背景：竖屏 列车少女/篝火之夜/极光束，横屏 列车少女/篝火之夜/极光束）、12 种环境音、12 套字体、统计与连续专注、iCloud 同步。Ad-hoc signed for TrollStore."
-          gh release edit v1.0.0 --title "番茄钟 v1.0.6 TrollStore IPA" --notes "Krono 1.0.6 翻版（ad-hoc 签名，TrollStore 安装）。皮肤：竖屏 22 款 / 横屏 32 款，含 6 款动态视频背景（默认 列车少女 动态）；自动随手机横竖屏切换；横屏完整显示整图（虚化铺底），竖屏按焦点呈现主体；计时页空白处左右滑动切换。其他：12 种环境音混播、12 套字体计时样式、标签/便签/待办、日周月年统计与筛选、连续专注热力图、iCloud 键值同步（需登录 iCloud）。已附模拟器冒烟截图与运行日志。" || true
+          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
+          gh release edit v1.0.0 --title "番茄钟 v1.0.7 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.7 修复：切换或左右滑动动态壁纸不再闪退（全页只保留一个常驻视频播放器，滑动中不重建播放器/不重渲染列表，停稳后才切换片源）；开始/暂停计时也不再闪退（计时跳动只更新数字，不再触碰播放器）。壁纸：竖屏 22 款 / 横屏 32 款（6 款动态视频背景），全部重新生成高清素材（竖屏 1066×1600 / 横屏 1600×1066，视频重裁为全屏比例）；横屏 cover 全屏铺满无黑边/虚化底，竖屏按主体焦点裁切。自动随手机横竖屏切换；计时页空白处左右滑动切换。其他：12 种环境音混播、12 套字体计时样式、标签/便签/待办、日周月年统计、连续专注热力图、iCloud 键值同步。" || true
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
