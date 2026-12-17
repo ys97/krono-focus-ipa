@@ -557,6 +557,8 @@ jobs:
           echo "SIM=$NAME $RT $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b || true
+          echo "settle SpringBoard before launch..."
+          sleep 8
           xcrun simctl install "$UDID" "$SIMAPP"
           BID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$SIMAPP/Info.plist")
           echo "BID=$BID"
@@ -578,10 +580,28 @@ jobs:
             exit 1
           fi
           echo "SMOKE OK: app alive 15s after launch"
+          echo "re-activate app to make sure it is frontmost..."
+          xcrun simctl launch "$UDID" "$BID" 2>&1 || true
+          sleep 6
           xcrun simctl io "$UDID" screenshot "$PWD/sim-smoke2.png" || true
+          ls -l sim-smoke2.png || true
+          ALIVE2=no
+          if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then ALIVE2=yes; fi
+          echo "ALIVE2=$ALIVE2 PID=$PID"
+          {
+            echo "=== app log (last 3m) ==="
+            xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "KronoFocus"' 2>&1 | tail -60 || true
+            echo "=== crash reports ==="
+            ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
+          } > sim-applog.txt 2>&1 || true
+          tail -20 sim-applog.txt || true
+          if [ "$ALIVE2" != "yes" ]; then
+            echo "::error::app exited after re-activate (pid=$PID)"
+            exit 1
+          fi
 
       - name: Publish to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.0.0 KronoFocus.ipa sim-smoke.png --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshot attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png --clobber
+          gh release create v1.0.0 KronoFocus.ipa sim-smoke.png sim-smoke2.png sim-applog.txt --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshots + app log attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-smoke2.png sim-applog.txt --clobber
