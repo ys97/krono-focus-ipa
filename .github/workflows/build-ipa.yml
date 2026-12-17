@@ -267,6 +267,8 @@ jobs:
               f = pathlib.Path(rel)
               t = f.read_text(encoding='utf-8')
               t2 = t.replace('weak let appContext', 'weak var appContext')
+              if 'SharedObjectRegistry' in rel:
+                  t2 = t2.replace('private weak var appContext', 'nonisolated(unsafe) private weak var appContext')
               if t2 != t:
                   f.write_text(t2, encoding='utf-8'); print('weak var patched:', rel)
 
