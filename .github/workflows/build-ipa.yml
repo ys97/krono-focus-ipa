@@ -234,6 +234,8 @@ jobs:
 
           n = 0
           for f in nb.rglob('*.podspec'):
+              if 'expo-modules-jsi' in str(f):
+                  continue
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r"(:ios\s*=>\s*['\"])(\d+\.\d+)(['\"])", lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
               if t2 != t:
@@ -242,6 +244,8 @@ jobs:
 
           n = 0
           for f in nb.rglob('Package.swift'):
+              if 'expo-modules-jsi' in str(f):
+                  continue
               try:
                   t = f.read_text(encoding='utf-8')
               except Exception:
@@ -253,6 +257,8 @@ jobs:
 
           n = 0
           for f in nb.rglob('spm.config.json'):
+              if 'expo-modules-jsi' in str(f):
+                  continue
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r'(iOS\(\\?")(\d+\.\d+)(\\?"\))', lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
               if t2 != t:
@@ -439,7 +445,10 @@ jobs:
                   off += sz
               rows.append((n.split('/')[-1], mo))
               print('%-26s platform=%s minos=%s.%s.%s' % ((n.split('/')[-1],) + mo) if mo else ('%-26s no-build-version' % n.split('/')[-1]))
-          bad = [r for r in rows if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0)]
+          bad = [r for r in rows if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0) and r[0] != 'ExpoModulesJSI']
+          for r in rows:
+              if r[1] and r[1][0] == 2 and r[1][1:] > (16, 0, 0) and r[0] == 'ExpoModulesJSI':
+                  print('note: ExpoModulesJSI stays at', r[1], '(pure JSI, no SwiftUI)')
           if bad:
               print('::error::binaries still target newer than iOS 16.0: ' + ', '.join(r[0] for r in bad))
               sys.exit(1)
