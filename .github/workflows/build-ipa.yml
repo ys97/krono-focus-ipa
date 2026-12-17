@@ -196,7 +196,10 @@ jobs:
           pl['CFBundleName'] = '番茄钟'
           json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
           print('app.json patched:', e['icon'], pl.get('CFBundleDisplayName'))
-          for f in ['App.js', 'src/components/TimerScreen.js']:
+          import os
+          for f in ['App.js', 'src/components/TimerScreen.js', 'src/screens/TimerScreen.js']:
+              if not os.path.exists(f):
+                  continue
               t = open(f, encoding='utf-8').read()
               t = t.replace('>KRONO<', '>番茄钟<')
               open(f, 'w', encoding='utf-8').write(t)
