@@ -225,23 +225,46 @@ jobs:
           pb = pathlib.Path('ios/Podfile.properties.json')
           d = json.loads(pb.read_text(encoding='utf-8')) if pb.exists() else {}
           d['ios.deploymentTarget'] = '16.0'
+          d['EXPO_USE_PRECOMPILED_MODULES'] = 'false'
           pb.write_text(json.dumps(d, indent=2), encoding='utf-8')
           print('podfile.properties:', d)
+
+          def down(v):
+              return '16.0' if float(v) > 16.0 else v
+
           n = 0
           for f in nb.rglob('*.podspec'):
               t = f.read_text(encoding='utf-8')
-              def dep(m):
-                  v = m.group(2)
-                  return m.group(1) + ('16.0' if float(v) > 16.0 else v) + m.group(3)
-              t2 = re.sub(r"(:ios\s*=>\s*['\"])(\d+\.\d+)(['\"])", dep, t)
+              t2 = re.sub(r"(:ios\s*=>\s*['\"])(\d+\.\d+)(['\"])", lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
               if t2 != t:
                   f.write_text(t2, encoding='utf-8'); n += 1
           print('podspecs patched:', n)
+
+          n = 0
+          for f in nb.rglob('Package.swift'):
+              try:
+                  t = f.read_text(encoding='utf-8')
+              except Exception:
+                  continue
+              t2 = re.sub(r'(\.iOS\(")(\d+\.\d+)("\))', lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
+              if t2 != t:
+                  f.write_text(t2, encoding='utf-8'); n += 1
+          print('Package.swift patched:', n)
+
+          n = 0
+          for f in nb.rglob('spm.config.json'):
+              t = f.read_text(encoding='utf-8')
+              t2 = re.sub(r'(iOS\(\\?")(\d+\.\d+)(\\?"\))', lambda m: m.group(1) + down(m.group(2)) + m.group(3), t)
+              if t2 != t:
+                  f.write_text(t2, encoding='utf-8'); n += 1
+          print('spm.config.json patched:', n)
+
           for f in pathlib.Path('ios').glob('*.xcodeproj/project.pbxproj'):
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = \d+\.\d+;', 'IPHONEOS_DEPLOYMENT_TARGET = 16.0;', t)
               f.write_text(t2, encoding='utf-8')
               print('pbxproj patched:', f.name, t2.count('IPHONEOS_DEPLOYMENT_TARGET = 16.0'))
+
           for f in pathlib.Path('ios').glob('Podfile'):
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r"platform :ios,.*", "platform :ios, '16.0'", t)
@@ -251,6 +274,8 @@ jobs:
 
       - name: Pods install
         working-directory: ios
+        env:
+          EXPO_USE_PRECOMPILED_MODULES: "0"
         run: pod install --repo-update
 
       - name: Patch expo-modules-jsi Swift 6.2 capture
@@ -434,7 +459,7 @@ jobs:
           fi
 
       - name: Smoke test on iOS Simulator
-        timeout-minutes: 35
+        timeout-minutes: 55
         run: |
           WS=$(find ios -maxdepth 1 -name "*.xcworkspace" -type d | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
