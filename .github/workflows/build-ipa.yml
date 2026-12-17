@@ -263,6 +263,13 @@ jobs:
                   f.write_text(t2, encoding='utf-8'); n += 1
           print('spm.config.json patched:', n)
 
+          for rel in ['node_modules/expo-modules-core/ios/Core/AppContext.swift', 'node_modules/expo-modules-core/ios/Core/SharedObjects/SharedObjectRegistry.swift']:
+              f = pathlib.Path(rel)
+              t = f.read_text(encoding='utf-8')
+              t2 = t.replace('weak let appContext', 'weak var appContext')
+              if t2 != t:
+                  f.write_text(t2, encoding='utf-8'); print('weak var patched:', rel)
+
           for f in pathlib.Path('ios').glob('*.xcodeproj/project.pbxproj'):
               t = f.read_text(encoding='utf-8')
               t2 = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = \d+\.\d+;', 'IPHONEOS_DEPLOYMENT_TARGET = 16.0;', t)
