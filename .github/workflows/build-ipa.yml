@@ -565,43 +565,40 @@ jobs:
           xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
           OUT=$(xcrun simctl launch "$UDID" "$BID" 2>&1); echo "launch: $OUT"
           PID=$(echo "$OUT" | sed -n 's/.*: *\([0-9][0-9]*\)$/\1/p')
-          sleep 15
-          ALIVE=no
-          if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then ALIVE=yes; fi
-          echo "ALIVE=$ALIVE PID=$PID"
-          xcrun simctl io "$UDID" screenshot "$PWD/sim-smoke.png" || true
-          ls -l sim-smoke.png || true
-          if [ "$ALIVE" != "yes" ]; then
-            echo "::error::app exited right after launch (pid=$PID)"
-            ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -8 || true
-            LOG=$(ls -t "$HOME/Library/Logs/DiagnosticReports"/*Krono* 2>/dev/null | head -1)
-            if [ -n "$LOG" ]; then head -60 "$LOG"; fi
-            xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "KronoFocus"' 2>/dev/null | tail -40 || true
-            exit 1
-          fi
-          echo "SMOKE OK: app alive 15s after launch"
-          echo "re-activate app to make sure it is frontmost..."
+          sleep 3
+          echo "re-activate to make sure app is frontmost..."
           xcrun simctl launch "$UDID" "$BID" 2>&1 || true
-          sleep 6
-          xcrun simctl io "$UDID" screenshot "$PWD/sim-smoke2.png" || true
-          ls -l sim-smoke2.png || true
-          ALIVE2=no
-          if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then ALIVE2=yes; fi
-          echo "ALIVE2=$ALIVE2 PID=$PID"
+          mkdir -p shots
+          ALIVE=no
+          UI=no
+          T=0
+          for T in 15 30 45 60 75 90 105 120; do
+            sleep 15
+            if [ -n "$PID" ] && ps -p "$PID" >/dev/null 2>&1; then ALIVE=yes; else ALIVE=no; fi
+            xcrun simctl io "$UDID" screenshot "$PWD/shots/t$T.png" || true
+            SZ=$(stat -f%z "$PWD/shots/t$T.png" 2>/dev/null || echo 0)
+            echo "t=${T}s ALIVE=$ALIVE PID=$PID screenshot_bytes=$SZ"
+            if [ "$ALIVE" != "yes" ]; then break; fi
+            if [ "$SZ" -gt 140000 ]; then UI=yes; echo "UI rendered at t=${T}s"; break; fi
+          done
+          cp "shots/t$T.png" sim-smoke.png 2>/dev/null || true
+          ls -l sim-smoke.png || true
+          zip -qr sim-shots.zip shots || true
           {
-            echo "=== app log (last 3m) ==="
-            xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "KronoFocus"' 2>&1 | tail -60 || true
+            echo "=== app log (last 4m) ==="
+            xcrun simctl spawn "$UDID" log show --last 4m --style compact --predicate 'process == "KronoFocus"' 2>&1 | tail -80 || true
             echo "=== crash reports ==="
             ls -t "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | head -5 || true
           } > sim-applog.txt 2>&1 || true
-          tail -20 sim-applog.txt || true
-          if [ "$ALIVE2" != "yes" ]; then
-            echo "::error::app exited after re-activate (pid=$PID)"
+          tail -25 sim-applog.txt || true
+          if [ "$ALIVE" != "yes" ]; then
+            echo "::error::app exited during smoke test (pid=$PID)"
             exit 1
           fi
+          echo "SMOKE OK: alive, UI=$UI, last t=${T}s"
 
       - name: Publish to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.0.0 KronoFocus.ipa sim-smoke.png sim-smoke2.png sim-applog.txt --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshots + app log attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-smoke2.png sim-applog.txt --clobber
+          gh release create v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --title "番茄钟 TrollStore IPA" --notes "Ad-hoc signed IPA (TrollStore). Tomato icon, swipe layout, daily bar chart. simulator smoke screenshots + app log attached." || gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
