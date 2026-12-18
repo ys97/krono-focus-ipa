@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-          gh release edit v1.0.0 --title "番茄钟 v1.0.15 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.15 更新：① 修复 v1.0.14 相册导入报错「copyAsync is deprecated」：expo-file-system 58+ 把旧版 API 移到了 expo-file-system/legacy 子路径，改用 legacy 导入后导入恢复正常；② 全部壁纸支持长按删除/隐藏：自定义壁纸长按删除（文件一并删除），内置壁纸看腻了长按隐藏（随时可在背景页下方「已隐藏 N 款 · 点击全部恢复」一键找回）；③ 隐藏/删除后正被选中的壁纸自动回退到该组第一张可用壁纸，计时页、设置页、背景页三处列表同步生效；④ 沿用 v1.0.14：相册导入壁纸（照片/视频，实况通用）、自研触感反馈、浅色热力图、横屏播放键加大、日周月年统计柱状图、补录累积、深浅色切换、全功能解锁、高清背景。" || true
+          gh release edit v1.0.0 --title "番茄钟 v1.0.16 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.16 更新：① 计时后台不中断：倒计时进行中切到设置/统计/连续专注等任意页面，计时在底层继续走，返回不重置（页面改为常驻+覆盖层结构，隐藏时原生视频壁纸自动暂停省电）；② 计时完成事件在任意页面都会正常记录与提醒；③ 沿用 v1.0.15：相册导入壁纸修复（expo-file-system/legacy）、全部壁纸长按删除/隐藏（可一键恢复）、自研触感反馈、浅色热力图、横屏播放键加大、日周月年统计柱状图、补录累积、深浅色切换、全功能解锁、高清背景。" || true
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
