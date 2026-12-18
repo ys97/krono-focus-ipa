@@ -27,12 +27,16 @@ jobs:
             test "$SIZE" -gt 10000000
             rm -rf src assets modules
             unzip -qo krono_app_hd.zip -d .
+            if [ -f krono_assets_b.zip ]; then unzip -qo krono_assets_b.zip -d .; fi
             rm -f assets/icon.png
             test -f App.js
             test -f package-lock.json
             test -f modules/krono-cloud/ios/KronoCloudModule.swift
+            test -f modules/krono-video/ios/KronoVideoModule.swift
             test -f assets/backgrounds/vid-l-train-girl.mp4
             test -f assets/backgrounds/bg-p-park.webp
+            test -f assets/backgrounds/vid-b-16.mp4
+            test -f assets/backgrounds/poster-b-16.webp
             echo "project files: $(find src modules -type f | wc -l), assets: $(find assets -type f | wc -l)"
             exit 0
           fi
@@ -558,7 +562,6 @@ jobs:
           echo "$ENT1" | grep -q "com.apple.developer.ubiquity-kvstore-identifier" || { echo "::error::ubiquity-kvstore-identifier entitlement missing"; exit 1; }
           echo "$ENT1" | grep -q "KRONO0001A.com.kronolife.pomodoro.remake" || { echo "::error::kvstore identifier mismatch"; exit 1; }
           LIBLIST=$(find "$APPX/Frameworks" -maxdepth 1 -name "*.framework" -o -maxdepth 1 -name "*.dylib" 2>/dev/null || true)
-          echo "$LIBLIST" | grep -qi "ExpoVideo" || echo "::warning::ExpoVideo framework not found in Frameworks"
           echo "$LIBLIST" | grep -qi "ExpoAudio" || echo "::warning::ExpoAudio framework not found in Frameworks"
           MAIN="Payload/KronoFocus.app/KronoFocus"
           echo "=== safeAreaRegions import kind (main binary) ==="
@@ -665,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-          gh release edit v1.0.0 --title "番茄钟 v1.0.7 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.7 修复：切换或左右滑动动态壁纸不再闪退（全页只保留一个常驻视频播放器，滑动中不重建播放器/不重渲染列表，停稳后才切换片源）；开始/暂停计时也不再闪退（计时跳动只更新数字，不再触碰播放器）。壁纸：竖屏 22 款 / 横屏 32 款（6 款动态视频背景），全部重新生成高清素材（竖屏 1066×1600 / 横屏 1600×1066，视频重裁为全屏比例）；横屏 cover 全屏铺满无黑边/虚化底，竖屏按主体焦点裁切。自动随手机横竖屏切换；计时页空白处左右滑动切换。其他：12 种环境音混播、12 套字体计时样式、标签/便签/待办、日周月年统计、连续专注热力图、iCloud 键值同步。" || true
+          gh release edit v1.0.0 --title "番茄钟 v1.0.10 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.10 更新：① 统计记录明确显示起止时间：定时记录与会话详情都给出开始时间、结束时间（精确到秒）；按天补录可填写结束时间，补录时段（开始-结束）在当日卡片和历史列表同步显示，日/周/月/年合计与热力图仍联动；② 去除壁纸重复内容：删除与动态视频重复的横屏篝火、绿/紫光束 3 张静态图；③ 底部圆点条可按住左右快速拨动切换任意壁纸，横竖屏切换通过壁纸配对保持同一张；④ 计时页删除任务名输入框，播放键移到时间数字正下方，仅按当前标签计时；⑤ 清理冗余代码与依赖（移除 expo-haptics / expo-screen-orientation / expo-constants 直接依赖及未用导入导出）。⑥ 新增第二组「实况」背景：把 16 段蜡笔小新实况动画转为 1280×720 无声循环 mp4 + 封面，首页顶部新增切换键「经典 ⇄ 实况」（经典组 竖屏 22 款 / 横屏 29 款；实况组 16 款动态，横竖屏同一段；状态随 iCloud 同步）。⑦ 首页右下角新增 🔥 连续打卡天数胶囊（真实连续天数，定时与补录都计入），点按进入连续专注页；横竖屏切换时全部按钮（统计/背景组切换/设置/标签/播放/便签/火焰/圆点条）自适应保留。其他：12 种环境音混播、12 套字体计时样式、标签/便签/待办、日周月年统计、连续专注热力图、iCloud 键值同步。" || true
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
