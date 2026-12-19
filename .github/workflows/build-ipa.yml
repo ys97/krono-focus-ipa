@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.23 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.23 更新：① 实况照片修复：改用配对视频 pairedVideoAsset 判定实况（不再依赖会回落的 type 字段），实况照片导入后真正动态播放；② 导入分类纠正：视频标「自定义视频」、实况标「自定义实况」、图片标「自定义壁纸」，不再混淆；③ 横屏不再跳竖屏：弹窗 Modal 显式声明支持全部方向，横屏点声音/标签等弹窗保持横屏。含 v1.0.22 过渡改渐变不黑屏(130ms/100ms)+火花页提速、v1.0.21 实况基础、v1.0.20 标签记忆、v1.0.19 全部修复。"
+                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.24 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.24 更新：① 统计页可删除任意计时记录：点历史记录进详情，新增「删除这条记录」按钮（含二次确认），删除后统计/火花同步更新、自动同步 iCloud——测试误记的时长可随时清掉；② 实况照片动态修复：导入改三分类入口，实况照片用专属 livePhotos 通道读取配对视频作为动态源（静帧做封面），不再因相册把它当静态图而变成死图。含 v1.0.23 实况/视频/图片分类+横屏弹窗不跳竖屏、v1.0.22 过渡改渐变不黑屏+火花页提速、v1.0.20 标签记忆、v1.0.19 全部修复。"
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
