@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-                              gh release edit v1.0.0 --title "番茄钟 v1.0.21 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.21 更新：① 切页丝滑过渡：设置/统计/火花/声音/壁纸页进出带 200ms 淡入+轻微上移、返回 160ms 淡出，保持单屏渲染结构不引入黑屏风险；② 实况照片导入：选取实况照片时同时提取配对视频，作为动态壁纸播放并保留静帧封面；③ 切换实况/经典背景组不再弹气泡提示。含 v1.0.20 标签记忆与 v1.0.19 全部修复。"
+                                        gh release edit v1.0.0 --title "番茄钟 v1.0.22 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.22 更新：① 过渡改为内容渐变不再黑屏闪一下（opacity 从 0.55 起步+右滑 24px，130ms 进场/100ms 返回，比上版更快更顺）；② 火花/连续专注页提速：样式与年度/月度热力格子改用 useMemo 缓存，去掉每次渲染重复计算，点开不再明显卡顿。含 v1.0.21 页面过渡基础、实况照片动态导入、v1.0.20 标签记忆、v1.0.19 全部修复。"
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
