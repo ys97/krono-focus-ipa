@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.28 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.28 更新：① 横屏倒计时结束后不再文字遮挡：时间/播放键/提示行按屏高重新留位，跳过休息不再压住圆点条，去掉完成时多余的应用内气泡；② 计时进行中保持屏幕常亮（关闭系统空闲锁屏），暂停/结束/空闲自动恢复；③ 接入系统本地通知：倒计时结束发通知（通知中心/锁屏 + 前台系统横幅），首次开始计时请求通知权限。含 v1.0.27 底部停止键+确认、默认时长直接输入数字、长按时间融进会话类型与时长弹层；v1.0.26 实况照片 iCloud 配对视频；v1.0.25 计满不闪退；v1.0.24 可删任意计时记录；v1.0.23 实况/视频/图片分类+横屏不跳竖屏；v1.0.22 过渡渐变+火花提速；v1.0.20 标签记忆。"
+                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.29 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.29 更新：① 倒计时结束通知改为系统定时预约：退到后台或锁屏后也会准点收到系统通知（不再回到 App 才补弹），暂停/放弃/手动结束时自动取消；② 停止弹层精简为「放弃 / 停止并保存」左右两个按键，去掉右上角打叉与继续计时，不足 60 秒也可主动保存；③ 导入背景只保留「照片 / 视频」，移除实况照片入口，界面更干净。含 v1.0.28 横屏完成不遮挡+计时屏幕常亮+本地通知；v1.0.27 底部停止键+默认时长直接输数字+长按首页时间调时长；v1.0.26 iCloud 实况配对视频；v1.0.25 计满不闪退；v1.0.24 可删任意计时记录；v1.0.23 横屏不跳竖屏；v1.0.22 过渡渐变+火花提速；v1.0.20 标签记忆。"
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
