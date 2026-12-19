@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.25 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.25 修复「计时计满后闪退」：提示音播放器不再对刚创建的 player 立即 seekTo（iOS 原生异步 seek 未加载完成会崩），改为一次性新建直接播放并捕获所有异步异常——现在计满会正常提示并记录、不再闪退。含 v1.0.24 统计可删除任意计时记录+实况照片动态修复、v1.0.23 实况/视频/图片分类+横屏弹窗不跳竖屏、v1.0.22 过渡改渐变不黑屏+火花页提速、v1.0.20 标签记忆、v1.0.19 全部修复。"
+                                                  gh release edit v1.0.0 --title "番茄钟 v1.0.26 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.26 修复「实况照片读不到动态部分」：导入改用 shouldDownloadFromNetwork+Current 表示，让系统从 iCloud 拉取实况的配对视频；失败时弹窗显示系统识别类型与文件名便于定位；内置壁纸长按删除文案统一。含 v1.0.25 计满不闪退、v1.0.24 统计可删除任意计时记录、v1.0.23 实况/视频/图片分类+横屏不跳竖屏、v1.0.22 过渡渐变+火花提速、v1.0.20 标签记忆。"
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
