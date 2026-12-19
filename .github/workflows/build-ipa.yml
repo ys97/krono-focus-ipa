@@ -668,6 +668,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --title "番茄钟 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版）：高感壁纸 + 动态视频背景，自动横竖屏，iCloud 同步。Ad-hoc signed for TrollStore."
-          gh release edit v1.0.0 --title "番茄钟 v1.0.18 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.18 更新：① 彻底修复切页白边：点统计/设置/连续专注/便签入口只露出一条白边、页面打不开的问题（根因是原生端 view flattening 把覆盖层包装扁平化，现加不透明背景+zIndex 强制顶层+计时页打开其他页时透明化并放行触摸）；② 沿用 v1.0.17：切页黑屏修复、倒计时后台不中断、壁纸白点开始计时 1 秒自动隐藏点按唤出、相册导入壁纸修复、壁纸长按删除/隐藏可恢复、触感反馈、浅色热力图、横屏播放键加大、日周月年统计、补录累积、iCloud 同步、全功能解锁。" || true || true
+          gh release edit v1.0.0 --title "番茄钟 v1.0.19 TrollStore IPA" --notes "番茄钟（Krono 1.0.6 翻版，ad-hoc 签名，TrollStore 安装）。v1.0.19 更新：① 彻底修复切页黑屏/白边：恢复 v1.0.15 的单屏渲染结构（真机验证过），废弃在原生端始终渲染异常的「常驻计时页+覆盖层」架构；② 倒计时改为模块级引擎接管：切到设置/统计/连续专注等任意页面，倒计时照常走、专注完成照常记录并提示音，返回计时页状态无缝恢复；③ 保留 v1.0.17/18 全部功能：壁纸白点开始计时 1 秒自动隐藏、点按区域唤出、相册导入、壁纸长按删除/隐藏、统计柱状图、iCloud 同步等。" || true
           gh release upload v1.0.0 KronoFocus.ipa sim-smoke.png sim-shots.zip sim-applog.txt --clobber
           gh release view v1.0.0 --json tagName,assets
